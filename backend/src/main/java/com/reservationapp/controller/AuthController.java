@@ -1,44 +1,48 @@
 package com.reservationapp.controller;
 
+import com.reservationapp.dto.AuthResponse;
+import com.reservationapp.dto.LoginRequest;
+import com.reservationapp.dto.RegisterRequest;
 import com.reservationapp.entity.User;
 import com.reservationapp.service.UserService;
 import com.reservationapp.util.JwtUtil;
-import com.reservationapp.dto.LoginRequest;
-import org.springframework.beans.factory.annotation.Autowired;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Auth")
 public class AuthController {
 
-    @Autowired
-    private UserService userService;
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
-    @PostMapping("/register")
-    public ResponseEntity<User> register(@RequestBody User user) {
-        User savedUser = userService.register(user);
-        return ResponseEntity.ok(savedUser);
+    private final UserService userService;
+    private final JwtUtil jwtUtil;
+
+    public AuthController(UserService userService, JwtUtil jwtUtil) {
+        this.userService = userService;
+        this.jwtUtil = jwtUtil;
     }
 
+    @Operation(summary = "Register a traveller account")
+    @PostMapping("/register")
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        User user = userService.register(request);
+        String token = jwtUtil.generateToken(user.getEmail(), user.getRole());
+        return ResponseEntity.ok(AuthResponse.from(token, user));
+    }
+
+    @Operation(summary = "Login and receive JWT")
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
-
-        System.out.println("LOGIN API HIT");
-
-        boolean isValid = userService.validateUser(
-                request.getEmail(),
-                request.getPassword()
-        );
-
-        if (!isValid) {
-            return ResponseEntity.status(403).body("Invalid credentials");
-        }
-
-        String token = JwtUtil.generateToken(request.getEmail());
-
-        return ResponseEntity.ok(Map.of("token", token));
+    public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
+        log.info("Login attempt for {}", request.getEmail());
+        User user = userService.authenticate(request.getEmail(), request.getPassword());
+        String token = jwtUtil.generateToken(user.getEmail(), user.getRole());
+        return ResponseEntity.ok(AuthResponse.from(token, user));
     }
 }

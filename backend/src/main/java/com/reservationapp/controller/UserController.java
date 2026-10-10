@@ -1,36 +1,36 @@
 package com.reservationapp.controller;
 
-import com.reservationapp.entity.User;
+import com.reservationapp.dto.UpdateProfileRequest;
+import com.reservationapp.dto.UserProfileDto;
+import com.reservationapp.security.CurrentUserService;
 import com.reservationapp.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/users")
+@Tag(name = "Users")
 public class UserController {
 
-    @Autowired
-    private UserService userService;
+    private final CurrentUserService currentUserService;
+    private final UserService userService;
 
-    // GET USER BY ID
-    @GetMapping("/{id}")
-    public ResponseEntity<User> getUser(@PathVariable Long id) {
-        User user = userService.getUserById(id);
-        if (user == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(user);
+    public UserController(CurrentUserService currentUserService, UserService userService) {
+        this.currentUserService = currentUserService;
+        this.userService = userService;
     }
 
-    // UPDATE USER
-    @PutMapping("/{id}")
-    public ResponseEntity<User> updateUser(@PathVariable Long id,
-                                           @RequestBody User user) {
-        User updated = userService.updateUser(id, user);
-        if (updated == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(updated);
+    @Operation(summary = "Current user profile")
+    @GetMapping("/me")
+    public ResponseEntity<UserProfileDto> me() {
+        return ResponseEntity.ok(userService.profile(currentUserService.requireUser()));
+    }
+
+    @Operation(summary = "Update name and phone")
+    @PutMapping("/me")
+    public ResponseEntity<UserProfileDto> update(@RequestBody UpdateProfileRequest request) {
+        return ResponseEntity.ok(userService.updateMe(currentUserService.requireUser(), request));
     }
 }
